@@ -1,0 +1,203 @@
+-- Load OrionLib
+local OrionLib = loadstring(game:HttpGet(
+	"https://raw.githubusercontent.com/QTmod/2/refs/heads/main/1sdf"
+))()
+
+-- Window
+local Window = OrionLib:MakeWindow({
+	Name = "QTmod",
+	HidePremium = false,
+	SaveConfig = false,
+	ToggleKey = Enum.KeyCode.RightShift
+})
+
+-- Tab
+local Tab = Window:MakeTab({
+	Name = "LƯU & DỊCH CHUYỂN",
+	Icon = "rbxassetid://4483345998",
+	PremiumOnly = false
+})
+
+-- Services
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- Data
+local SavedPositions = {}
+local SelectedName = ""
+local InputName = ""
+
+--------------------------------------------------
+-- NHẬP TÊN VỊ TRÍ
+--------------------------------------------------
+Tab:AddTextbox({
+	Name = "Tên vị trí",
+	Default = "",
+	TextDisappear = false,
+	Callback = function(v)
+		InputName = v
+	end
+})
+
+--------------------------------------------------
+-- LƯU VỊ TRÍ HIỆN TẠI
+--------------------------------------------------
+Tab:AddButton({
+	Name = "📍 Lưu vị trí hiện tại",
+	Callback = function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp or InputName == "" then return end
+
+		SavedPositions[InputName] = hrp.Position
+
+		OrionLib:MakeNotification({
+			Name = "Đã lưu",
+			Content = InputName,
+			Time = 2
+		})
+	end
+})
+
+--------------------------------------------------
+-- DROPDOWN
+--------------------------------------------------
+local PositionDropdown
+PositionDropdown = Tab:AddDropdown({
+	Name = "Danh sách vị trí đã lưu",
+	Default = "",
+	Options = {},
+	Callback = function(v)
+		SelectedName = v
+	end
+})
+
+Tab:AddButton({
+	Name = "🔄 Cập nhật danh sách",
+	Callback = function()
+		local list = {}
+		for name,_ in pairs(SavedPositions) do
+			table.insert(list, name)
+		end
+		PositionDropdown:Refresh(list, true)
+	end
+})
+
+--------------------------------------------------
+-- TELEPORT VỊ TRÍ ĐÃ LƯU
+--------------------------------------------------
+Tab:AddButton({
+	Name = "🚀 Dịch chuyển tới vị trí đã chọn",
+	Callback = function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp or SelectedName == "" then return end
+
+		local pos = SavedPositions[SelectedName]
+		if pos then
+			hrp.CFrame = CFrame.new(pos)
+		end
+	end
+})
+
+--------------------------------------------------
+-- NHẬP TỌA ĐỘ ĐỂ TELEPORT
+--------------------------------------------------
+local X, Y, Z = "", "", ""
+
+Tab:AddTextbox({ Name = "Tọa độ X", Default = "", TextDisappear = false, Callback = function(v) X = v end })
+Tab:AddTextbox({ Name = "Tọa độ Y", Default = "", TextDisappear = false, Callback = function(v) Y = v end })
+Tab:AddTextbox({ Name = "Tọa độ Z", Default = "", TextDisappear = false, Callback = function(v) Z = v end })
+
+Tab:AddButton({
+	Name = "🧭 Dịch chuyển theo tọa độ",
+	Callback = function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return end
+
+		local x,y,z = tonumber(X), tonumber(Y), tonumber(Z)
+		if not (x and y and z) then return end
+
+		hrp.CFrame = CFrame.new(x,y,z)
+	end
+})
+
+--------------------------------------------------
+-- KHUNG HIỆN TỌA ĐỘ (KÉO ĐƯỢC, KHÔNG ĐƠ KHI RESPAWN)
+--------------------------------------------------
+local ShowCoord = false
+local CoordGui
+
+Tab:AddToggle({
+	Name = "🧭 Hiện tọa độ hiện tại",
+	Default = false,
+	Callback = function(v)
+		ShowCoord = v
+
+		if v then
+			if CoordGui then CoordGui:Destroy() end
+
+			CoordGui = Instance.new("ScreenGui")
+			CoordGui.Name = "CoordGui"
+			CoordGui.ResetOnSpawn = false
+			CoordGui.Parent = game.CoreGui
+
+			local Frame = Instance.new("Frame", CoordGui)
+			Frame.Size = UDim2.new(0,220,0,110)
+			Frame.Position = UDim2.new(0.05,0,0.4,0)
+			Frame.BackgroundColor3 = Color3.fromRGB(35,35,55)
+			Frame.Active = true
+			Frame.Draggable = true
+
+			local Text = Instance.new("TextLabel", Frame)
+			Text.Size = UDim2.new(1,-10,1,-10)
+			Text.Position = UDim2.new(0,5,0,5)
+			Text.BackgroundTransparency = 1
+			Text.TextColor3 = Color3.new(1,1,1)
+			Text.Font = Enum.Font.GothamBold
+			Text.TextScaled = true
+			Text.TextWrapped = true
+
+			task.spawn(function()
+				while ShowCoord do
+					local char = player.Character or player.CharacterAdded:Wait()
+					local hrp = char:WaitForChild("HumanoidRootPart",5)
+
+					if hrp then
+						local p = hrp.Position
+						Text.Text =
+							"📍 TỌA ĐỘ HIỆN TẠI\n\n"..
+							"X: "..math.floor(p.X).."\n"..
+							"Y: "..math.floor(p.Y).."\n"..
+							"Z: "..math.floor(p.Z)
+					else
+						Text.Text = "Đang hồi sinh..."
+					end
+					task.wait(0.2)
+				end
+			end)
+		else
+			if CoordGui then
+				CoordGui:Destroy()
+				CoordGui = nil
+			end
+		end
+	end
+})
+
+--------------------------------------------------
+-- XÓA VỊ TRÍ (CUỐI TAB)
+--------------------------------------------------
+Tab:AddButton({
+	Name = "❌ Xóa vị trí đã chọn",
+	Callback = function()
+		if SelectedName ~= "" then
+			SavedPositions[SelectedName] = nil
+			SelectedName = ""
+		end
+	end
+})
+
+-- Init
+OrionLib:Init()
